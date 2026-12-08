@@ -1,0 +1,35 @@
+name: Build Xbox (XBE, XISO)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  xbox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencias do nxdk
+        run: sudo apt-get update && sudo apt-get install -y build-essential clang lld llvm cmake bison flex git gettext
+
+      - name: Baixar nxdk
+        run: git clone --recursive --depth 1 --shallow-submodules https://github.com/XboxDev/nxdk.git "$HOME/nxdk"
+
+      - name: Compilar XBE e XISO
+        run: |
+          set -x
+          export NXDK_DIR="$HOME/nxdk"
+          eval "$("$NXDK_DIR/bin/activate" -s)"
+          make -f Makefile.xbox NXDK_DIR="$NXDK_DIR"
+          ls -la . bin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arena-shooter-xbox
+          path: |
+            *.xiso.iso
+            bin/default.xbe
+            banner.png
+            icon.png
