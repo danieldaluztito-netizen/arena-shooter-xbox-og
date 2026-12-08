@@ -1,0 +1,42 @@
+name: Build PS2 (ELF, ISO, CHD)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  elf:
+    runs-on: ubuntu-latest
+    container: ps2dev/ps2dev:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar ELF
+        run: make
+      - uses: actions/upload-artifact@v4
+        with:
+          name: elf
+          path: arena_shooter.elf
+
+  image:
+    needs: elf
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: elf
+      - name: Instalar ferramentas
+        run: sudo apt-get update && sudo apt-get install -y xorriso mame-tools
+      - name: Montar ISO e CHD
+        run: |
+          mkdir -p iso_root out
+          cp arena_shooter.elf iso_root/SLUS_000.01
+          printf 'BOOT2 = cdrom0:\\SLUS_000.01;1\r\nVER = 1.00\r\nVMODE = NTSC\r\n' > iso_root/SYSTEM.CNF
+          xorriso -as mkisofs -iso-level 1 -V ARENASHOOTER -o out/arena_shooter.iso iso_root
+          chdman createdvd -i out/arena_shooter.iso -o out/arena_shooter.chd --force
+          cp arena_shooter.elf out/
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arena-shooter-ps2
+          path: out/
